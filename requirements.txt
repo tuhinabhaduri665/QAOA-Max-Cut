@@ -1,0 +1,8 @@
+qiskit>=1.2
+qiskit-aer>=0.15
+networkx>=3.0
+numpy
+scipy
+matplotlib
+pylatexenc   # only needed for the circuit diagram (circuit.png)
+pytest       # only needed to run the tests

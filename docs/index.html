@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QAOA Max-Cut Lab</title>
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--ink:#0f2a3d;--mute:#5d7385;--line:#d5dfe6;--acc:#2f54eb;--ok:#14966a;--bad:#d6456b;--grid:rgba(47,84,235,.07);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1822;--card:#142331;--ink:#e6eef5;--mute:#8aa2b4;--line:#27394a;--acc:#7d9bff;--ok:#3ecf9f;--bad:#ff7a9c;--grid:rgba(125,155,255,.08);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1822;--card:#142331;--ink:#e6eef5;--mute:#8aa2b4;--line:#27394a;--acc:#7d9bff;--ok:#3ecf9f;--bad:#ff7a9c;--grid:rgba(125,155,255,.08);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:"Iowan Old Style",Georgia,"Times New Roman",serif;font-weight:600;margin:0}
+h1{font-size:clamp(26px,4.5vw,38px);line-height:1.15}
+h2{font-size:20px;margin-bottom:10px}
+.lead{max-width:62ch;color:var(--mute);margin:8px 0 22px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.wide{grid-column:1/-1}
+label.f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+[data-theme="dark"] button.pri{color:#0d1822}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.5;cursor:wait}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin:0 0 8px}
+dt{color:var(--mute);font-size:13px}dd{margin:0;font-size:20px;font-weight:600}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.sl{display:grid;grid-template-columns:34px 1fr 52px;gap:8px;align-items:center;font-size:14px}
+.sl input{width:100%;accent-color:var(--acc)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.bar{display:grid;grid-template-columns:70px 1fr 54px 40px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.bar code{font-family:ui-monospace,Menlo,monospace}
+.bar i{display:block;height:14px;border-radius:3px;background:var(--acc);opacity:.55}
+.bar.opt i{background:var(--ok);opacity:1}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--grid)}
+.scroll{overflow-x:auto}
+svg{max-width:100%;height:auto;display:block}
+svg text{fill:var(--mute);font:11px system-ui,sans-serif}
+.note{color:var(--mute);font-size:13px;max-width:75ch}
+textarea{width:100%;height:110px;font:12px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+</style></head>
+<body><main>
+<h1>QAOA Max-Cut Lab</h1>
+<p class="lead">Research question: how does QAOA circuit depth <i>p</i> change solution quality on small Max-Cut instances, and how close does it get to the exact classical optimum? This prototype simulates the circuit exactly in your browser.</p>
+
+<div class="grid">
+<section class="card" aria-labelledby="h-inst">
+<h2 id="h-inst">1. Problem instance</h2>
+<label class="f">Graph <select id="preset"></select><button id="reroll" hidden>New random graph</button></label>
+<dl><div><dt>Qubits</dt><dd id="sN"></dd></div><div><dt>Edges</dt><dd id="sE"></dd></div><div><dt>Optimal cut</dt><dd id="sC"></dd></div><div><dt>Random guessing</dt><dd id="sR"></dd></div></dl>
+<svg id="graph" viewBox="0 0 260 240" role="img" aria-label="Graph coloured by the most likely measurement outcome"></svg>
+<p class="note" id="gcap"></p>
+</section>
+
+<section class="card" aria-labelledby="h-ang">
+<h2 id="h-ang">2. Circuit and angles</h2>
+<div class="row" id="pbtns" role="group" aria-label="Circuit depth"></div>
+<div id="sliders"></div>
+<dl style="margin-top:12px"><div><dt>Expected cut</dt><dd id="oE"></dd></div><div><dt>Approximation ratio</dt><dd id="oR"></dd></div><div><dt>P(optimal cut)</dt><dd id="oP"></dd></div></dl>
+<div class="row"><button class="pri" id="opt">Optimize this depth</button><button id="reset">Reset angles</button></div>
+<p class="note" id="optMsg">Drag the angles by hand, or let Nelder–Mead search (3 starts: one linear ramp, two random).</p>
+</section>
+
+<section class="card" aria-labelledby="h-dist">
+<h2 id="h-dist">3. Measurement distribution</h2>
+<div id="bars"></div>
+<p class="note">Green bars are optimal cuts. They come in complementary pairs because swapping the two colours leaves the cut unchanged. Bitstrings use Qiskit order (rightmost bit is qubit 0).</p>
+</section>
+
+<section class="card" aria-labelledby="h-conv">
+<h2 id="h-conv">4. Optimizer convergence</h2>
+<svg id="conv" viewBox="0 0 420 220" role="img" aria-label="Best approximation ratio versus evaluations"></svg>
+<p class="note" id="convCap">Run “Optimize this depth” to see the curve.</p>
+</section>
+
+<section class="card wide" aria-labelledby="h-sweep">
+<h2 id="h-sweep">5. Experiment: depth sweep</h2>
+<div class="row"><button class="pri" id="sweep">Run sweep, p = 1 to 4</button></div>
+<div class="grid">
+<svg id="sweepChart" viewBox="0 0 420 240" role="img" aria-label="Approximation ratio and optimal-cut probability versus depth"></svg>
+<div class="scroll"><table><thead><tr><th>p</th><th>Ratio</th><th>P(opt)</th><th>Evals</th></tr></thead><tbody id="rows"><tr><td colspan="4" style="text-align:left;color:var(--mute)">No runs yet. Click a row after a sweep to load its angles.</td></tr></tbody></table>
+<details style="margin-top:10px"><summary>Export CSV</summary><textarea id="csv" readonly></textarea></details></div>
+</div>
+</section>
+
+<section class="card wide">
+<h2>Method and limits</h2>
+<p class="note">Cost Hamiltonian H<sub>C</sub> = Σ (w/2) Z<sub>i</sub>Z<sub>j</sub> − Σ w/2, so each eigenvalue is minus the cut. Each layer applies e<sup>−iγH<sub>C</sub></sup> then RX(2β) on every qubit, starting from |+⟩ⁿ, matching the Qiskit project. Expectations are exact (no shot noise) and the device is noiseless. Results are one instance and one fixed seed, so treat trends as indicative, not conclusive. The optimizer can stall in local minima, so a small drop in ratio at higher p is an optimizer effect, not a property of QAOA.</p>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg";
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PRE={
+ "Roadmap graph (4 nodes)":()=>({n:4,e:[[0,1],[0,2],[0,3],[2,3],[1,3]]}),
+ "Triangular prism (6 nodes)":()=>({n:6,e:[[0,1],[1,2],[0,2],[3,4],[4,5],[3,5],[0,3],[1,4],[2,5]]}),
+ "Odd ring (5 nodes)":()=>({n:5,e:[[0,1],[1,2],[2,3],[3,4],[4,0]]}),
+ "Petersen graph (10 nodes)":()=>({n:10,e:[[0,1],[1,2],[2,3],[3,4],[4,0],[0,5],[1,6],[2,7],[3,8],[4,9],[5,7],[7,9],[9,6],[6,8],[8,5]]}),
+ "Random graph (8 nodes)":()=>{const r=rng(seed),e=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)if(r()<.45)e.push([i,j]);if(!e.length)e.push([0,1]);return{n:8,e}}
+};
+let seed=11,G,p=2,cur=[],sweepRes=[];
+function setGraph(){
+ const g=PRE[$("preset").value](),N=1<<g.n,cuts=new Float64Array(N);
+ for(let k=0;k<N;k++){let c=0;for(const[u,v]of g.e)if(((k>>u)^(k>>v))&1)c++;cuts[k]=c}
+ const cmax=Math.max(...cuts);G={...g,N,cuts,cmax,nopt:[...cuts].filter(c=>c===cmax).length,base:g.e.length/2};
+ $("sN").textContent=g.n;$("sE").textContent=g.e.length;$("sC").textContent=cmax;$("sR").textContent=(G.base/cmax).toFixed(2);
+ $("reroll").hidden=!$("preset").value.startsWith("Random");sweepRes=[];renderSweep();resetAngles();
+}
+function ramp(p){const a=[],b=[];for(let l=0;l<p;l++){const f=(l+.5)/p;a.push(f*.75);b.push((1-f)*.75)}return a.concat(b)}
+function sim(x,P){
+ const N=G.N,n=G.n;let re=new Float64Array(N).fill(1/Math.sqrt(N)),im=new Float64Array(N);
+ for(let l=0;l<P;l++){
+  const g=x[l],b=x[P+l];
+  for(let k=0;k<N;k++){const a=g*G.cuts[k],c=Math.cos(a),s=Math.sin(a),r=re[k];re[k]=r*c-im[k]*s;im[k]=r*s+im[k]*c}
+  const cb=Math.cos(b),sb=Math.sin(b);
+  for(let q=0;q<n;q++){const bit=1<<q;for(let k=0;k<N;k++){if(k&bit)continue;const j=k|bit,r0=re[k],i0=im[k],r1=re[j],i1=im[j];
+   re[k]=cb*r0+sb*i1;im[k]=cb*i0-sb*r1;re[j]=cb*r1+sb*i0;im[j]=cb*i1-sb*r0}}
+ }
+ const pr=new Float64Array(N);let E=0,po=0;
+ for(let k=0;k<N;k++){pr[k]=re[k]*re[k]+im[k]*im[k];E+=pr[k]*G.cuts[k];if(G.cuts[k]===G.cmax)po+=pr[k]}
+ return{pr,E,po};
+}
+function nm(f,x0,maxEv){
+ let ev=0,best=Infinity;const hist=[],g=x=>{const v=f(x);ev++;if(v<best)best=v;hist.push(-best);return v};
+ const d=x0.length;let S=[x0.slice()];for(let i=0;i<d;i++){const x=x0.slice();x[i]+=.3;S.push(x)}
+ let F=S.map(g);const ord=()=>{const o=F.map((v,i)=>i).sort((a,b)=>F[a]-F[b]);S=o.map(i=>S[i]);F=o.map(i=>F[i])};
+ const mix=(c,w,t)=>c.map((v,i)=>v+t*(w[i]-v));
+ while(ev<maxEv){
+  ord();const w=S[d],c=Array(d).fill(0);for(let i=0;i<d;i++)for(let j=0;j<d;j++)c[j]+=S[i][j]/d;
+  const xr=mix(c,w,-1),fr=g(xr);
+  if(fr<F[0]){const xe=mix(c,w,-2),fe=g(xe);if(fe<fr){S[d]=xe;F[d]=fe}else{S[d]=xr;F[d]=fr}}
+  else if(fr<F[d-1]){S[d]=xr;F[d]=fr}
+  else{const xc=fr<F[d]?mix(c,xr,.5):mix(c,w,.5),fc=g(xc);
+   if(fc<Math.min(fr,F[d])){S[d]=xc;F[d]=fc}else{for(let i=1;i<=d;i++){S[i]=mix(S[0],S[i],.5);F[i]=g(S[i])}}}
+ }
+ ord();return{x:S[0],v:F[0],ev,hist};
+}
+function multistart(P){
+ const r=rng(7+P),f=x=>-sim(x,P).E,st=[ramp(P)];
+ for(let i=0;i<2;i++)st.push(Array.from({length:2*P},(_,j)=>j<P?r()*Math.PI:r()*Math.PI/2));
+ let best=null,tot=0;for(const s of st){const o=nm(f,s,120+40*P);tot+=o.ev;if(!best||o.v<best.v)best=o}
+ return{...best,ev:tot};
+}
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
+function resetAngles(){cur=ramp(p);buildSliders();refresh();$("conv").replaceChildren();$("convCap").textContent="Run “Optimize this depth” to see the curve."}
+function buildSliders(){
+ const box=$("sliders");box.replaceChildren();
+ cur.forEach((v,i)=>{const isG=i<p,l=(isG?i:i-p)+1,row=document.createElement("div");row.className="sl";
+  row.innerHTML=`<span>${isG?"γ":"β"}<sub>${l}</sub></span><input type="range" min="0" max="${isG?6.2832:3.1416}" step="0.01" value="${v}" aria-label="${isG?"gamma":"beta"} ${l}"><span class="num"></span>`;
+  const inp=row.children[1],out=row.children[2];out.textContent=(+v).toFixed(2);
+  inp.oninput=()=>{cur[i]=+inp.value;out.textContent=(+inp.value).toFixed(2);refresh()};box.append(row)});
+}
+function syncSliders(){[...$("sliders").children].forEach((r,i)=>{r.children[1].value=cur[i];r.children[2].textContent=cur[i].toFixed(2)})}
+function refresh(){
+ const o=sim(cur,p);$("oE").textContent=o.E.toFixed(2);$("oR").textContent=(o.E/G.cmax).toFixed(3);$("oP").textContent=(100*o.po).toFixed(1)+"%";
+ const idx=[...o.pr.keys()].sort((a,b)=>o.pr[b]-o.pr[a]).slice(0,10),mx=o.pr[idx[0]];
+ $("bars").innerHTML=idx.map(k=>`<div class="bar${G.cuts[k]===G.cmax?" opt":""}"><code>${k.toString(2).padStart(G.n,"0")}</code><i style="width:${100*o.pr[k]/mx}%"></i><span class="num">${(100*o.pr[k]).toFixed(1)}%</span><span class="num">cut ${G.cuts[k]}</span></div>`).join("");
+ drawGraph(idx[0]);
+}
+function drawGraph(k){
+ const s=$("graph"),n=G.n,R=n>8?95:85,pos=i=>[130+R*Math.cos(2*Math.PI*i/n-Math.PI/2),120+R*Math.sin(2*Math.PI*i/n-Math.PI/2)];
+ s.replaceChildren();let cut=0;
+ for(const[u,v]of G.e){const a=pos(u),b=pos(v),c=((k>>u)^(k>>v))&1;cut+=c;
+  s.append(el("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:c?"var(--bad)":"var(--mute)","stroke-width":c?2.4:1.4,"stroke-dasharray":c?"5 3":"0",opacity:c?1:.6}))}
+ for(let i=0;i<n;i++){const a=pos(i),side=(k>>i)&1;s.append(el("circle",{cx:a[0],cy:a[1],r:12,fill:side?"var(--bad)":"var(--acc)"}));
+  const t=el("text",{x:a[0],y:a[1]+4,"text-anchor":"middle"},i);t.style.fill="#fff";t.style.fontWeight="600";s.append(t)}
+ $("gcap").textContent=`Showing the most likely outcome: it cuts ${cut} of ${G.e.length} edges (dashed pink). Optimum is ${G.cmax}.`;
+}
+function drawConv(h){
+ const s=$("conv");s.replaceChildren();const W=420,H=220,L=40,B=26,T=10,ev=h.length;
+ const X=i=>L+(W-L-10)*i/Math.max(ev-1,1),Y=v=>T+(H-T-B)*(1-v);
+ [0,.25,.5,.75,1].forEach(v=>{s.append(el("line",{x1:L,x2:W-10,y1:Y(v),y2:Y(v),stroke:"var(--line)"}));s.append(el("text",{x:L-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(2)))});
+ s.append(el("line",{x1:L,x2:W-10,y1:Y(G.base/G.cmax),y2:Y(G.base/G.cmax),stroke:"var(--bad)","stroke-dasharray":"2 3"}));
+ s.append(el("polyline",{points:h.map((v,i)=>X(i)+","+Y(v/G.cmax)).join(" "),fill:"none",stroke:"var(--acc)","stroke-width":2.2}));
+ s.append(el("text",{x:W/2,y:H-6,"text-anchor":"middle"},"objective evaluations (dotted: random guessing)"));
+}
+function renderSweep(){
+ const s=$("sweepChart");s.replaceChildren();const W=420,H=240,L=40,B=30,T=10,X=q=>L+(W-L-20)*(q-1)/3+10,Y=v=>T+(H-T-B)*(1-v);
+ [0,.25,.5,.75,1].forEach(v=>{s.append(el("line",{x1:L,x2:W-10,y1:Y(v),y2:Y(v),stroke:"var(--line)"}));s.append(el("text",{x:L-6,y:Y(v)+4,"text-anchor":"end"},v.toFixed(2)))});
+ [1,2,3,4].forEach(q=>s.append(el("text",{x:X(q),y:H-10,"text-anchor":"middle"},"p = "+q)));
+ const br=G.base/G.cmax;s.append(el("line",{x1:L,x2:W-10,y1:Y(br),y2:Y(br),stroke:"var(--bad)","stroke-dasharray":"2 3"}));
+ s.append(el("text",{x:W-12,y:Y(br)-4,"text-anchor":"end"},"random guessing"));
+ [["ratio","--acc","Approximation ratio"],["po","--ok","P(optimal cut)"]].forEach(([k,c,name],j)=>{
+  if(!sweepRes.length)return;
+  s.append(el("polyline",{points:sweepRes.map(r=>X(r.p)+","+Y(r[k])).join(" "),fill:"none",stroke:`var(${c})`,"stroke-width":2.4}));
+  sweepRes.forEach(r=>s.append(el("circle",{cx:X(r.p),cy:Y(r[k]),r:4.5,fill:`var(${c})`})));
+  s.append(el("circle",{cx:L+8+j*150,cy:T+4,r:4.5,fill:`var(${c})`}));s.append(el("text",{x:L+17+j*150,y:T+8},name))});
+ $("rows").innerHTML=sweepRes.length?sweepRes.map((r,i)=>`<tr tabindex="0" data-i="${i}"><td>${r.p}</td><td>${r.ratio.toFixed(3)}</td><td>${(100*r.po).toFixed(1)}%</td><td>${r.ev}</td></tr>`).join(""):$("rows").innerHTML;
+ $("csv").value="p,approx_ratio,p_optimal,evaluations,angles\n"+sweepRes.map(r=>[r.p,r.ratio.toFixed(4),r.po.toFixed(4),r.ev,'"'+r.x.map(v=>v.toFixed(3)).join(" ")+'"'].join(",")).join("\n");
+}
+function setP(q){p=q;[...$("pbtns").children].forEach(b=>b.setAttribute("aria-pressed",+b.dataset.p===q));resetAngles()}
+$("opt").onclick=async()=>{$("opt").disabled=true;$("optMsg").textContent="Optimizing…";await tick();
+ const r=multistart(p);cur=r.x;syncSliders();refresh();drawConv(r.hist);
+ $("optMsg").textContent=`Done: ratio ${(-r.v/G.cmax).toFixed(3)} after ${r.ev} evaluations across 3 starts.`;
+ $("convCap").textContent="Best ratio so far in the winning run.";$("opt").disabled=false};
+$("sweep").onclick=async()=>{$("sweep").disabled=true;sweepRes=[];
+ for(let q=1;q<=4;q++){$("sweep").textContent=`Running p = ${q}…`;await tick();const r=multistart(q),o=sim(r.x,q);
+  sweepRes.push({p:q,ratio:o.E/G.cmax,po:o.po,ev:r.ev,x:r.x});renderSweep()}
+ $("sweep").textContent="Run sweep, p = 1 to 4";$("sweep").disabled=false};
+$("rows").onclick=e=>{const tr=e.target.closest("tr[data-i]");if(!tr)return;const r=sweepRes[+tr.dataset.i];p=r.p;[...$("pbtns").children].forEach(b=>b.setAttribute("aria-pressed",+b.dataset.p===p));cur=r.x.slice();buildSliders();refresh()};
+$("rows").onkeydown=e=>{if(e.key==="Enter")e.target.click()};
+$("reset").onclick=resetAngles;
+$("reroll").onclick=()=>{seed++;setGraph()};
+$("preset").onchange=setGraph;
+for(const k in PRE)$("preset").append(new Option(k,k));
+for(let q=1;q<=4;q++){const b=document.createElement("button");b.textContent="p = "+q;b.dataset.p=q;b.setAttribute("aria-pressed",q===p);b.onclick=()=>setP(q);$("pbtns").append(b)}
+setGraph();
+</script></body></html>
